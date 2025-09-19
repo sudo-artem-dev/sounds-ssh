@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>🎵 Soundboard Réseau</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h1>🎶 Soundboard Réseau 🎶</h1>
+
+  <!-- POPUP LOGIN -->
+  <div id="loginModal" class="modal">
+    <div class="modal-content">
+      <h2>🔑 Connexion</h2>
+      <input type="text" id="username" placeholder="Utilisateur">
+      <input type="password" id="password" placeholder="Mot de passe">
+      <button id="loginBtn">Se connecter</button>
+    </div>
+  </div>
+
+  <div id="mainContent" style="display:none;">
+    <div class="container">
+      <!-- Bloc salles -->
+      <div class="block">
+        <h2>Choisis une ou plusieurs salles</h2>
+        <div id="sallesContainer"></div>
+      </div>
+
+      <div class="block">
+        <h2>Choisis un son</h2>
+        <select id="soundSelect">
+          <option value="">-- Sélectionne un son --</option>
+        </select>
+        <button id="playSoundBtn">Jouer</button>
+      </div>
+
+      <!-- Bloc volume -->
+      <div class="block">
+        <h2>Volume</h2>
+        <input type="range" id="volume" min="0" max="100" value="80">
+        <span id="volumeValue">80%</span>
+      </div>
+    </div>
+
+    <!-- Bloc logs -->
+    <div class="block" style="margin-top:30px; width:80%; margin:auto;">
+      <h2>📜 Logs</h2>
+      <div id="logs" class="logs"></div>
+    </div>
+  </div>
+
+  <script>
+    let selectedSalles = [];
+    let volume = 80;
+
+    function addLog(message) {
+      const logs = document.getElementById("logs");
+      const line = document.createElement("div");
+      line.textContent = message;
+      logs.appendChild(line);
+      logs.scrollTop = logs.scrollHeight;
+    }
+
+    // LOGIN
+    document.getElementById("loginBtn").addEventListener("click", () => {
+      const user = document.getElementById("username").value;
+      const pass = document.getElementById("password").value;
+
+      if (user === "admin" && pass === "admin") {
+        document.getElementById("loginModal").style.display = "none";
+        document.getElementById("mainContent").style.display = "block";
+        addLog("✅ Connecté en tant que " + user);
+      } else {
+        alert("❌ Identifiants invalides");
+      }
+    });
+
+    // Charger les salles
+    fetch("salles.json")
+      .then(res => res.json())
+      .then(data => {
+        const container = document.getElementById("sallesContainer");
+        data.forEach(salle => {
+          const label = document.createElement("label");
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.value = salle.adresse_ip;
+          checkbox.onchange = () => {
+            if (checkbox.checked) {
+              selectedSalles.push(checkbox.value);
+            } else {
+              selectedSalles = selectedSalles.filter(ip => ip !== checkbox.value);
+            }
+            addLog("📌 Salles sélectionnées : " + selectedSalles.join(", "));
+          };
+          label.appendChild(checkbox);
+          label.append(" " + salle.nom + " (" + salle.adresse_ip + ")");
+          container.appendChild(label);
+          container.appendChild(document.createElement("br"));
+        });
+      });
+
+    // Charger les sons
+    let soundsList = [];
+    fetch("sounds.json")
+    .then(res => res.json())
+    .then(data => {
+        soundsList = data;
+        const select = document.getElementById("soundSelect");
+        data.forEach(sound => {
+        const option = document.createElement("option");
+        option.value = sound.url;
+        option.textContent = sound.name;
+        select.appendChild(option);
+        });
+    });
+
+    // Bouton pour jouer le son sélectionné
+    document.getElementById("playSoundBtn").addEventListener("click", () => {
+    const select = document.getElementById("soundSelect");
+    const sonUrl = select.value;
+
+    if (!sonUrl) {
+        alert("❌ Sélectionne un son !");
+        return;
+    }
+    if (selectedSalles.length === 0) {
+        alert("❌ Sélectionne au moins une salle !");
+        return;
+    }
+
+    selectedSalles.forEach(ip => {
+        fetch("/play", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            salleIp: ip,
+            sonUrl: sonUrl,
+            volume: volume
+        })
+        })
+        .then(res => res.json())
+        .then(data => addLog("▶️ " + data.message))
+        .catch(err => addLog("⚠️ Erreur API : " + err));
+    });
+    });
+
+
+    // Volume
+    const volumeSlider = document.getElementById("volume");
+    const volumeValue = document.getElementById("volumeValue");
+    volumeSlider.addEventListener("input", (e) => {
+      volume = e.target.value;
+      volumeValue.textContent = volume + "%";
+      addLog("🔊 Volume réglé à " + volume + "%");
+    });
+  </script>
+</body>
+</html>
